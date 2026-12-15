@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="mn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Хосыг олоорой</title>
+  <style>
+    * { box-sizing: border-box }
+    body {
+      margin: 0;
+      background: #f6f5ee;
+      color: #193b40;
+      font: 16px Arial, sans-serif;
+      text-align: center;
+    }
+    main { width: min(520px, 92%); margin: 5vh auto }
+    h1 { margin: 0; font-size: clamp(28px, 6vw, 38px) }
+    p { margin: 10px 0 24px; line-height: 1.5 }
+    .stats, .container { display: grid; gap: clamp(8px, 2vw, 14px) }
+    .stats { grid-template-columns: repeat(3, 1fr); margin-bottom: 18px }
+    .stats div { background: white; border-radius: 14px; padding: 10px; font-size: 14px }
+    strong { display: block; margin-top: 4px; font-size: 22px }
+    .container { grid-template-columns: repeat(4, 1fr) }
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 14px;
+      font: bold 16px Arial, sans-serif;
+      color: #193b40;
+      background: #ffcb68;
+      padding: 13px 24px;
+    }
+    button:hover { filter: brightness(1.07) }
+    button:focus-visible { outline: 3px solid #cf5900; outline-offset: 3px }
+    .card {
+      padding: 0;
+      aspect-ratio: 1 / 1.12;
+      background: #247a78;
+      box-shadow: 0 4px #155957;
+      color: #bcf1df;
+      font-size: clamp(30px, 8vw, 48px);
+      transition: transform .18s, background .18s;
+    }
+    .card-open {
+      background: #fff4cf;
+      box-shadow: 0 4px #ebbb60;
+      transform: translateY(-3px);
+      color: black;
+    }
+    .card-hidden { visibility: hidden }
+    #restartBtn { margin-top: 26px }
+    dialog { border: none; border-radius: 22px; padding: 28px; color: inherit }
+    dialog::backdrop { background: #102d38aa; backdrop-filter: blur(4px) }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Хосыг олоорой</h1>
+    <p>Хоёр хөзөр эргүүлж, ижил тээврийн хэрэгслүүдийг олоорой.</p>
+    <div class="stats" aria-live="polite">
+      <div>Хос<strong id="pairs"></strong></div>
+      <div>Оролдлого<strong id="moves"></strong></div>
+      <div>Алдаа<strong id="misses"></strong></div>
+    </div>
+    <div class="container" id="container"></div>
+    <button id="restartBtn">↻ Дахин эхлэх</button>
+  </main>
+  <dialog id="popupWindow">
+    <h2>Бүх хосыг оллоо! 🎉</h2>
+    <p id="modalMessage"></p>
+    <button id="playAgain">Дахин тоглох</button>
+  </dialog>
+  <script>
+    const items = ["🚑", "🚓", "🚒", "🏍️", "🛴", "🚕"];
+    const board = document.getElementById("container");
+    const modal = document.getElementById("popupWindow");
+    let cards, first, animating, timer;
+    let matchCount, moveCount, missCount;
+
+    function shuffle(array) {
+      for (let i = array.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [array[i], array[j]] = [array[j], array[i]];
+      }
+    }
+
+    function updateStats() {
+      document.getElementById("pairs").textContent = matchCount + " / " + items.length;
+      document.getElementById("moves").textContent = moveCount;
+      document.getElementById("misses").textContent = missCount;
+    }
+
+    function closeCard(card, index) {
+      card.className = "card";
+      card.textContent = "?";
+      card.setAttribute("aria-label", "Хөзөр " + (index + 1));
+    }
+
+    function startGame() {
+      clearTimeout(timer);
+      modal.close();
+      first = -1;
+      animating = false;
+      matchCount = moveCount = missCount = 0;
+      cards = [...items, ...items];
+      shuffle(cards);
+      board.replaceChildren();
+      cards.forEach((item, index) => {
+        const card = document.createElement("button");
+        closeCard(card, index);
+        card.onclick = () => reveal(index);
+        board.append(card);
+      });
+      updateStats();
+    }
+
+    function reveal(index) {
+      const card = board.children[index];
+      if (animating || first === index || card.disabled) return;
+      card.classList.add("card-open");
+      card.textContent = cards[index];
+      card.removeAttribute("aria-label");
+
+      if (first === -1) {
+        first = index;
+        return;
+      }
+
+      animating = true;
+      const previous = board.children[first];
+      const match = cards[first] === cards[index];
+      moveCount++;
+      if (match) matchCount++;
+      else missCount++;
+      updateStats();
+
+      timer = setTimeout(() => {
+        if (match) {
+          for (const button of [previous, card]) {
+            button.disabled = true;
+            button.classList.add("card-hidden");
+          }
+        } else {
+          closeCard(previous, first);
+          closeCard(card, index);
+        }
+        first = -1;
+        animating = false;
+        if (matchCount === items.length) {
+          document.getElementById("modalMessage").textContent =
+            "Оролдлого: " + moveCount + " · Алдаа: " + missCount;
+          modal.showModal();
+        }
+      }, match ? 600 : 1000);
+    }
+
+    document.getElementById("restartBtn").onclick = startGame;
+    document.getElementById("playAgain").onclick = startGame;
+    startGame();
+  </script>
+</body>
+</html>
